@@ -1,0 +1,285 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game</title>
+
+    <style>
+        body {
+            background: #101827;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 25px 10px;
+        }
+
+        h1 {
+            color: #4ade80;
+            font-size: 36px;
+        }
+
+        .game-box {
+            max-width: 450px;
+            margin: auto;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 18px;
+        }
+
+        canvas {
+            background: #0b1220;
+            border: 3px solid #4ade80;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .score {
+            font-size: 22px;
+            margin: 15px;
+        }
+
+        button {
+            background: #4ade80;
+            color: #102017;
+            border: none;
+            padding: 12px 22px;
+            margin: 8px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #86efac;
+        }
+
+        .controls {
+            margin-top: 15px;
+        }
+
+        .controls button {
+            min-width: 55px;
+        }
+
+        p {
+            color: #cbd5e1;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🐍 Snake Game</h1>
+
+    <div class="game-box">
+
+        <div class="score">
+            Score: <span id="score">0</span>
+        </div>
+
+        <canvas id="game" width="400" height="400"></canvas>
+
+        <p id="message">Press Start to play!</p>
+
+        <button onclick="startGame()">▶ Start Game</button>
+        <button onclick="restartGame()">↻ Restart</button>
+
+        <p>Use keyboard arrow keys to move.</p>
+
+        <div class="controls">
+            <div>
+                <button onclick="changeDirection('UP')">⬆️</button>
+            </div>
+            <div>
+                <button onclick="changeDirection('LEFT')">⬅️</button>
+                <button onclick="changeDirection('DOWN')">⬇️</button>
+                <button onclick="changeDirection('RIGHT')">➡️</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+
+        const grid = 20;
+        const cells = 20;
+
+        let snake;
+        let food;
+        let direction;
+        let nextDirection;
+        let score;
+        let gameLoop;
+        let running = false;
+        let gameOver = false;
+
+        function resetGame() {
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+
+            direction = "RIGHT";
+            nextDirection = "RIGHT";
+            score = 0;
+            gameOver = false;
+
+            document.getElementById("score").innerText = score;
+
+            createFood();
+            drawGame();
+        }
+
+        function createFood() {
+            do {
+                food = {
+                    x: Math.floor(Math.random() * cells),
+                    y: Math.floor(Math.random() * cells)
+                };
+            } while (
+                snake.some(part =>
+                    part.x === food.x && part.y === food.y
+                )
+            );
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw food
+            ctx.fillStyle = "#f87171";
+            ctx.fillRect(
+                food.x * grid + 2,
+                food.y * grid + 2,
+                grid - 4,
+                grid - 4
+            );
+
+            // Draw snake
+            snake.forEach((part, index) => {
+                ctx.fillStyle = index === 0 ? "#86efac" : "#22c55e";
+
+                ctx.fillRect(
+                    part.x * grid + 1,
+                    part.y * grid + 1,
+                    grid - 2,
+                    grid - 2
+                );
+            });
+        }
+
+        function changeDirection(newDirection) {
+            if (!running) return;
+
+            if (
+                newDirection === "UP" && direction !== "DOWN" ||
+                newDirection === "DOWN" && direction !== "UP" ||
+                newDirection === "LEFT" && direction !== "RIGHT" ||
+                newDirection === "RIGHT" && direction !== "LEFT"
+            ) {
+                nextDirection = newDirection;
+            }
+        }
+
+        document.addEventListener("keydown", function(event) {
+            const keys = {
+                ArrowUp: "UP",
+                ArrowDown: "DOWN",
+                ArrowLeft: "LEFT",
+                ArrowRight: "RIGHT"
+            };
+
+            if (keys[event.key]) {
+                event.preventDefault();
+                changeDirection(keys[event.key]);
+            }
+        });
+
+        function updateGame() {
+            direction = nextDirection;
+
+            let head = { ...snake[0] };
+
+            if (direction === "UP") head.y--;
+            if (direction === "DOWN") head.y++;
+            if (direction === "LEFT") head.x--;
+            if (direction === "RIGHT") head.x++;
+
+            const ateFood =
+                head.x === food.x && head.y === food.y;
+
+            const bodyToCheck = ateFood
+                ? snake
+                : snake.slice(0, -1);
+
+            const hitWall =
+                head.x < 0 || head.x >= cells ||
+                head.y < 0 || head.y >= cells;
+
+            const hitBody = bodyToCheck.some(part =>
+                part.x === head.x && part.y === head.y
+            );
+
+            if (hitWall || hitBody) {
+                endGame();
+                return;
+            }
+
+            snake.unshift(head);
+
+            if (ateFood) {
+                score += 10;
+                document.getElementById("score").innerText = score;
+                createFood();
+            } else {
+                snake.pop();
+            }
+
+            drawGame();
+        }
+
+        function startGame() {
+            if (running) return;
+
+            if (gameOver) resetGame();
+
+            running = true;
+
+            document.getElementById("message").innerText =
+                "Game running! Good luck!";
+
+            gameLoop = setInterval(updateGame, 120);
+        }
+
+        function endGame() {
+            clearInterval(gameLoop);
+            running = false;
+            gameOver = true;
+
+            document.getElementById("message").innerText =
+                "Game Over! Your score: " + score;
+        }
+
+        function restartGame() {
+            clearInterval(gameLoop);
+            running = false;
+
+            resetGame();
+
+            document.getElementById("message").innerText =
+                "Press Start to play again!";
+        }
+
+        resetGame();
+
+    </script>
+
+</body>
+</html>
