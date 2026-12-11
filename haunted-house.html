@@ -1,0 +1,363 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Haunted House Escape</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 15px;
+  background: #100d20;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #d8a6ff;
+  text-shadow: 0 0 12px purple;
+}
+
+p {
+  color: #ccc;
+}
+
+.game-box {
+  max-width: 620px;
+  margin: auto;
+  padding: 12px;
+  background: #211b35;
+  border: 2px solid #76529c;
+  border-radius: 15px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #171326;
+  border: 3px solid #9d70c9;
+  border-radius: 8px;
+  touch-action: none;
+}
+
+#message {
+  min-height: 28px;
+  color: #e6c7ff;
+  font-weight: bold;
+  margin: 12px;
+}
+
+button {
+  padding: 12px 20px;
+  margin: 5px;
+  border: none;
+  border-radius: 9px;
+  background: #9b59b6;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:active {
+  background: #71368a;
+}
+
+.controls {
+  margin-top: 10px;
+}
+
+.controls button {
+  width: 65px;
+  height: 55px;
+  font-size: 24px;
+}
+
+.small {
+  font-size: 13px;
+  color: #bbb;
+}
+</style>
+</head>
+
+<body>
+
+<h1>👻 Haunted House Escape</h1>
+
+<div class="game-box">
+
+  <h3 id="score">🔑 Key: Not found</h3>
+
+  <canvas id="game" width="600" height="420"></canvas>
+
+  <div id="message">
+    Find the key and escape the haunted house!
+  </div>
+
+  <button id="start">▶ Start Game</button>
+
+  <div class="controls">
+    <div>
+      <button data-dir="up">⬆️</button>
+    </div>
+    <div>
+      <button data-dir="left">⬅️</button>
+      <button data-dir="down">⬇️</button>
+      <button data-dir="right">➡️</button>
+    </div>
+  </div>
+
+  <p class="small">
+    Use arrow keys or buttons to move.
+    Find the key. Avoid the ghost. Reach the door!
+  </p>
+
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const message = document.getElementById("message");
+const score = document.getElementById("score");
+const startButton = document.getElementById("start");
+
+const tile = 60;
+const columns = 10;
+const rows = 7;
+
+let player = { x: 1, y: 1 };
+let ghost = { x: 5, y: 3 };
+let key = { x: 8, y: 1 };
+let door = { x: 8, y: 6 };
+
+let hasKey = false;
+let running = false;
+let gameTimer = null;
+
+function drawHouse() {
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Floor
+  ctx.fillStyle = "#211b30";
+  ctx.fillRect(0, 0, 600, 420);
+
+  // Floor tiles
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+
+      ctx.strokeStyle = "#493858";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x * tile, y * tile, tile, tile);
+    }
+  }
+
+  // Furniture decorations
+  ctx.fillStyle = "#60402f";
+  ctx.fillRect(180, 60, 60, 60);
+  ctx.fillRect(360, 240, 60, 60);
+
+  ctx.fillStyle = "#9a7753";
+  ctx.fillRect(190, 70, 40, 40);
+  ctx.fillRect(370, 250, 40, 40);
+
+  // Exit door
+  ctx.fillStyle = "#643c28";
+  ctx.fillRect(door.x * tile + 8, door.y * tile + 5, 44, 50);
+
+  ctx.fillStyle = "#ffdf74";
+  ctx.beginPath();
+  ctx.arc(door.x * tile + 43, door.y * tile + 30, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Key
+  if (!hasKey) {
+    ctx.fillStyle = "#ffd700";
+    ctx.beginPath();
+    ctx.arc(key.x * tile + 30, key.y * tile + 25, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillRect(key.x * tile + 27, key.y * tile + 30, 6, 20);
+    ctx.fillRect(key.x * tile + 32, key.y * tile + 43, 8, 5);
+  }
+
+  // Ghost
+  ctx.fillStyle = "#d7b4ff";
+  ctx.beginPath();
+  ctx.arc(ghost.x * tile + 30, ghost.y * tile + 27, 19, Math.PI, 0);
+  ctx.lineTo(ghost.x * tile + 49, ghost.y * tile + 50);
+  ctx.lineTo(ghost.x * tile + 39, ghost.y * tile + 43);
+  ctx.lineTo(ghost.x * tile + 30, ghost.y * tile + 51);
+  ctx.lineTo(ghost.x * tile + 20, ghost.y * tile + 43);
+  ctx.lineTo(ghost.x * tile + 11, ghost.y * tile + 50);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ghost eyes
+  ctx.fillStyle = "#27133c";
+  ctx.beginPath();
+  ctx.arc(ghost.x * tile + 23, ghost.y * tile + 27, 3, 0, Math.PI * 2);
+  ctx.arc(ghost.x * tile + 37, ghost.y * tile + 27, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Player
+  ctx.fillStyle = "#43d9ff";
+  ctx.fillRect(player.x * tile + 14, player.y * tile + 12, 32, 38);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(player.x * tile + 20, player.y * tile + 20, 7, 7);
+  ctx.fillRect(player.x * tile + 33, player.y * tile + 20, 7, 7);
+
+  ctx.fillStyle = "#17334a";
+  ctx.fillRect(player.x * tile + 20, player.y * tile + 40, 20, 5);
+}
+
+function updateScore() {
+  score.textContent = hasKey
+    ? "🔑 Key: Found!"
+    : "🔑 Key: Not found";
+}
+
+function checkGame() {
+
+  if (player.x === ghost.x && player.y === ghost.y) {
+    endGame("The ghost caught you! Try again.");
+    return;
+  }
+
+  if (player.x === key.x && player.y === key.y && !hasKey) {
+    hasKey = true;
+    updateScore();
+    message.textContent = "You found the key! Find the exit!";
+  }
+
+  if (player.x === door.x && player.y === door.y) {
+
+    if (hasKey) {
+      endGame("🎉 YOU ESCAPED! You won!");
+    } else {
+      message.textContent = "The door is locked! Find the key first.";
+    }
+  }
+}
+
+function move(dx, dy) {
+
+  if (!running) return;
+
+  const newX = player.x + dx;
+  const newY = player.y + dy;
+
+  // Stay inside the house
+  if (newX < 0 || newX >= columns ||
+      newY < 0 || newY >= rows) {
+    return;
+  }
+
+  player.x = newX;
+  player.y = newY;
+
+  checkGame();
+  drawHouse();
+}
+
+function moveGhost() {
+
+  if (!running) return;
+
+  // Ghost follows the player
+  const dx = player.x - ghost.x;
+  const dy = player.y - ghost.y;
+
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    ghost.x += Math.sign(dx);
+  } else {
+    ghost.y += Math.sign(dy);
+  }
+
+  checkGame();
+  drawHouse();
+}
+
+function endGame(text) {
+
+  running = false;
+  clearInterval(gameTimer);
+
+  message.textContent = text;
+  startButton.textContent = "🔄 Play Again";
+}
+
+function startGame() {
+
+  clearInterval(gameTimer);
+
+  player = { x: 1, y: 1 };
+  ghost = { x: 5, y: 3 };
+  hasKey = false;
+
+  running = true;
+
+  updateScore();
+  message.textContent = "The ghost is coming! Find the key!";
+  startButton.textContent = "Restart Game";
+
+  drawHouse();
+
+  gameTimer = setInterval(moveGhost, 1000);
+}
+
+// Keyboard controls
+document.addEventListener("keydown", function(e) {
+
+  const directions = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    w: [0, -1],
+    s: [0, 1],
+    a: [-1, 0],
+    d: [1, 0]
+  };
+
+  if (directions[e.key]) {
+    e.preventDefault();
+    move(...directions[e.key]);
+  }
+});
+
+// Phone controls
+document.querySelectorAll("[data-dir]").forEach(button => {
+
+  button.addEventListener("click", function() {
+
+    const directions = {
+      up: [0, -1],
+      down: [0, 1],
+      left: [-1, 0],
+      right: [1, 0]
+    };
+
+    move(...directions[this.dataset.dir]);
+  });
+
+});
+
+startButton.addEventListener("click", startGame);
+
+drawHouse();
+</script>
+
+</body>
+</html>
