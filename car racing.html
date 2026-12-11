@@ -1,0 +1,267 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car Racing Game</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #17202a;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 { color: #ffd700; }
+
+#score {
+  font-size: 22px;
+  margin: 10px;
+}
+
+canvas {
+  display: block;
+  margin: 10px auto;
+  background: #555;
+  border: 4px solid white;
+  max-width: 95vw;
+  width: 360px;
+}
+
+button {
+  padding: 13px 24px;
+  margin: 7px;
+  border: 0;
+  border-radius: 10px;
+  background: #ffcc00;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.controls button {
+  width: 90px;
+  font-size: 25px;
+  touch-action: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏎️ Car Racing</h1>
+<div id="score">Score: 0</div>
+
+<canvas id="game" width="360" height="520"></canvas>
+
+<button id="start">Start Game</button>
+
+<div class="controls">
+  <button id="left">⬅️</button>
+  <button id="right">➡️</button>
+</div>
+
+<p>Use arrow keys or buttons to drive!</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreText = document.getElementById("score");
+
+const player = {
+  x: 155,
+  y: 420,
+  width: 45,
+  height: 75,
+  speed: 5
+};
+
+let traffic = [];
+let score = 0;
+let running = false;
+let gameOver = false;
+let roadLines = 0;
+let keys = {};
+let spawnTimer = 0;
+
+function drawCar(x, y, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, 45, 75);
+
+  ctx.fillStyle = "#bdefff";
+  ctx.fillRect(x + 7, y + 10, 31, 17);
+
+  ctx.fillStyle = "#222";
+  ctx.fillRect(x - 4, y + 12, 6, 18);
+  ctx.fillRect(x + 43, y + 12, 6, 18);
+  ctx.fillRect(x - 4, y + 48, 6, 18);
+  ctx.fillRect(x + 43, y + 48, 6, 18);
+
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x + 6, y + 65, 9, 6);
+  ctx.fillRect(x + 30, y + 65, 9, 6);
+}
+
+function drawRoad() {
+  ctx.fillStyle = "#555";
+  ctx.fillRect(0, 0, 360, 520);
+
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(8, 0, 5, 520);
+  ctx.fillRect(347, 0, 5, 520);
+
+  ctx.fillStyle = "#ffeb3b";
+  for (let y = -40; y < 520; y += 100) {
+    ctx.fillRect(117, y + roadLines, 5, 50);
+    ctx.fillRect(238, y + roadLines, 5, 50);
+  }
+
+  roadLines += 5;
+  if (roadLines >= 100) roadLines = 0;
+}
+
+function draw() {
+  drawRoad();
+
+  traffic.forEach(car => {
+    drawCar(car.x, car.y, car.color);
+  });
+
+  drawCar(player.x, player.y, "#00aaff");
+}
+
+function spawnCar() {
+  const lanes = [45, 155, 265];
+  const colors = ["#ff3333", "#ff9900", "#cc66ff"];
+
+  const lane = Math.floor(Math.random() * lanes.length);
+
+  traffic.push({
+    x: lanes[lane],
+    y: -80,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    speed: 3 + Math.random() * 2
+  });
+}
+
+function collision(a, b) {
+  return (
+    a.x < b.x + 45 &&
+    a.x + a.width > b.x &&
+    a.y < b.y + 75 &&
+    a.y + a.height > b.y
+  );
+}
+
+function endGame() {
+  running = false;
+  gameOver = true;
+  document.getElementById("start").textContent = "Play Again";
+  draw();
+  ctx.fillStyle = "rgba(0,0,0,0.7)";
+  ctx.fillRect(0, 190, 360, 130);
+  ctx.fillStyle = "white";
+  ctx.font = "bold 30px Arial";
+  ctx.fillText("GAME OVER!", 85, 245);
+  ctx.font = "20px Arial";
+  ctx.fillText("Score: " + score, 135, 280);
+}
+
+function update() {
+  if (!running) return;
+
+  if ((keys.ArrowLeft || keys.a) && player.x > 18) {
+    player.x -= player.speed;
+  }
+
+  if ((keys.ArrowRight || keys.d) && player.x < 297) {
+    player.x += player.speed;
+  }
+
+  spawnTimer++;
+  if (spawnTimer > 65) {
+    spawnCar();
+    spawnTimer = 0;
+  }
+
+  traffic.forEach(car => {
+    car.y += car.speed;
+
+    if (collision(player, {
+      x: car.x, y: car.y,
+      width: 45, height: 75
+    })) {
+      endGame();
+    }
+  });
+
+  traffic = traffic.filter(car => {
+    if (car.y > 530) {
+      score++;
+      scoreText.textContent = "Score: " + score;
+      return false;
+    }
+    return true;
+  });
+
+  draw();
+
+  if (running) requestAnimationFrame(update);
+}
+
+function startGame() {
+  player.x = 155;
+  traffic = [];
+  score = 0;
+  spawnTimer = 0;
+  roadLines = 0;
+  gameOver = false;
+  running = true;
+
+  scoreText.textContent = "Score: 0";
+  document.getElementById("start").textContent = "Restart";
+
+  update();
+}
+
+document.getElementById("start").addEventListener("click", startGame);
+
+document.addEventListener("keydown", e => {
+  keys[e.key] = true;
+  if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+    e.preventDefault();
+  }
+});
+
+document.addEventListener("keyup", e => {
+  keys[e.key] = false;
+});
+
+function holdButton(id, key) {
+  const button = document.getElementById(id);
+
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    keys[key] = true;
+  });
+
+  ["pointerup", "pointerleave", "pointercancel"].forEach(event => {
+    button.addEventListener(event, () => {
+      keys[key] = false;
+    });
+  });
+}
+
+holdButton("left", "ArrowLeft");
+holdButton("right", "ArrowRight");
+
+draw();
+</script>
+
+</body>
+</html>
